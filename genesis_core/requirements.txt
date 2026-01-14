@@ -1,0 +1,9 @@
+supabase
+notion-client
+python-dotenv
+pydantic
+pydantic-settings
+pytest
+pytest-asyncio
+asyncpg
+psycopg2-binary

@@ -1,0 +1,190 @@
+{
+  "name": "Agent Zero: Summarizer (MVP)",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "event": "pagedUpdated"
+      },
+      "name": "Notion Trigger",
+      "type": "n8n-nodes-base.notionTrigger",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "credentials": {
+        "notionApi": {
+          "id": "YOUR_NOTION_CRED_ID",
+          "name": "Notion Integration"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.properties.Status.select.name }}",
+              "value2": "Ready"
+            }
+          ]
+        }
+      },
+      "name": "Filter: Is Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a highly efficient corporate summarizer. Your goal is to distill the provided input into 3 bullet points. Return ONLY the bullet points."
+            },
+            {
+              "role": "user",
+              "content": "={{ $node[\"Notion Trigger\"].json.properties.Brief.rich_text[0].plain_text }}"
+            }
+          ]
+        }
+      },
+      "name": "AI: Summarizer",
+      "type": "n8n-nodes-base.openAiChat",
+      "typeVersion": 1,
+      "position": [650, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CRED_ID",
+          "name": "OpenAI Account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "pageId": "={{ $node[\"Notion Trigger\"].json.id }}",
+        "properties": {
+          "Status": {
+            "select": {
+              "name": "In Review"
+            }
+          },
+          "Output": {
+            "rich_text": [
+              {
+                "text": {
+                  "content": "={{ $json.content }}"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "name": "Update: Success",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2,
+      "position": [900, 200]
+    },
+    {
+      "parameters": {
+        "pageId": "={{ $node[\"Notion Trigger\"].json.id }}",
+        "properties": {
+          "Status": {
+            "select": {
+              "name": "Error"
+            }
+          },
+          "Error Logs": {
+            "rich_text": [
+              {
+                "text": {
+                  "content": "={{ $json.error.message }}"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "name": "Update: Failed",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2,
+      "position": [900, 450]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $node[\"AI: Summarizer\"].error !== undefined }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Check Error",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [750, 300]
+    }
+  ],
+  "connections": {
+    "Notion Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter: Is Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter: Is Ready?": {
+      "main": [
+        [
+          {
+            "node": "AI: Summarizer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI: Summarizer": {
+      "main": [
+        [
+          {
+            "node": "Check Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Error": {
+      "main": [
+        [
+          {
+            "node": "Update: Failed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update: Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

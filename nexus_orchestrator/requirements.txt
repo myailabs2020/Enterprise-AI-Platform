@@ -1,0 +1,8 @@
+openai
+pydantic
+supabase
+tenacity
+fastapi
+uvicorn[standard]
+cachetools
+python-dotenv
